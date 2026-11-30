@@ -14,7 +14,7 @@
       <span class="logo">ng</span>
       <div>
         <h1>Ngapakin</h1>
-        <p>Translate Indonesia → Ngapak Banyumasan. <em>Ora ngapak, ora kepenak.</em></p>
+        <p>Translate Indonesia / Jawa → Ngapak Banyumasan. <em>Ora ngapak, ora kepenak.</em></p>
       </div>
     </div>
     <nav class="tabs" role="tablist">
@@ -28,9 +28,16 @@
     <!-- ============ TERJEMAH ============ -->
     <section id="tab-translate" class="panel active">
       <div class="toolbar">
+        <div class="toolbar-left">
+        <div class="mode src" role="radiogroup" aria-label="Bahasa sumber">
+          <button class="src-btn active" data-src="auto">Otomatis</button>
+          <button class="src-btn" data-src="id">Indonesia</button>
+          <button class="src-btn" data-src="jw">Jawa</button>
+        </div>
         <div class="mode" role="radiogroup" aria-label="Gaya bahasa">
           <button class="mode-btn active" data-mode="santai" title="nyong / ko">Santai <small>nyong · ko</small></button>
           <button class="mode-btn" data-mode="sopan" title="kula / rika">Sopan <small>kula · rika</small></button>
+        </div>
         </div>
         <label class="toggle"><input type="checkbox" id="showHighlight" checked /> Tandai asal kata</label>
       </div>
@@ -38,10 +45,11 @@
       <div class="grid">
         <div class="card">
           <div class="card-head">
-            <span class="lang">Bahasa Indonesia</span>
+            <span class="lang" id="srcLabel">Indonesia / Jawa</span>
+            <span class="badge" id="detectBadge" hidden></span>
             <button class="ghost" id="clearBtn">Hapus</button>
           </div>
-          <textarea id="input" placeholder="Tulis kalimat bahasa Indonesia di sini…" spellcheck="false"></textarea>
+          <textarea id="input" placeholder="Tulis kalimat bahasa Indonesia atau Jawa di sini… (mis. Aku ngelih, arep mangan sego disik)" spellcheck="false"></textarea>
           <div class="card-foot"><span id="charCount">0 karakter</span></div>
         </div>
 
@@ -56,6 +64,7 @@
             <span><i class="sw kamus"></i>kamus</span>
             <span><i class="sw imbuhan"></i>imbuhan</span>
             <span><i class="sw aturan"></i>aturan kalimat</span>
+            <span><i class="sw jawa"></i>dari Jawa</span>
             <span><i class="sw unknown"></i>belum ada di kamus</span>
           </div>
         </div>
@@ -69,6 +78,9 @@
         <button class="chip">Kalau hujan, aku tidak jadi pergi.</button>
         <button class="chip">Rumahnya sangat jauh dari sini.</button>
         <button class="chip">Aku baru datang dari Purwokerto.</button>
+        <button class="chip">Aku ngelih banget, arep mangan sego disik.</button>
+        <button class="chip">Kowe arep menyang endi?</button>
+        <button class="chip">Tulung jupukke bukuku neng meja.</button>
       </div>
 
       <div id="unknownBox" class="unknown-box" hidden>
@@ -81,14 +93,24 @@
     <!-- ============ KAMUS ============ -->
     <section id="tab-kamus" class="panel">
       <div class="kamus-head">
-        <input id="search" type="search" placeholder="Cari kata Indonesia atau Ngapak…" />
+        <input id="search" type="search" placeholder="Cari kata Indonesia, Jawa, atau Ngapak…" />
+        <select id="filterLang" aria-label="Saring">
+          <option value="all">Semua</option>
+          <option value="id">Indonesia</option>
+          <option value="jw">Jawa</option>
+          <option value="mine">Tambahanku</option>
+        </select>
         <span id="kamusCount" class="muted"></span>
       </div>
 
       <form id="addForm" class="add-form">
         <h3>Tambah / ubah kata</h3>
         <div class="row">
-          <input id="addIndo" placeholder="Indonesia (mis. lapar)" required />
+          <select id="addLang" aria-label="Bahasa asal">
+            <option value="id">Indonesia</option>
+            <option value="jw">Jawa</option>
+          </select>
+          <input id="addIndo" placeholder="Kata asal (mis. lapar / ngelih)" required />
           <span class="arrow">→</span>
           <input id="addNgapak" placeholder="Ngapak (mis. kencot)" required />
           <button type="submit" class="primary">Simpan</button>
@@ -102,7 +124,7 @@
 
       <div class="table-wrap">
         <table class="kamus-table">
-          <thead><tr><th>Indonesia</th><th>Ngapak</th><th>Jenis</th><th></th></tr></thead>
+          <thead><tr><th>Kata asal</th><th>Ngapak</th><th>Jenis</th><th></th></tr></thead>
           <tbody id="kamusBody"></tbody>
         </table>
       </div>
@@ -117,6 +139,7 @@
         <li><b>Imbuhan dibongkar lalu dipasang ulang.</b> <i>memasukkan</i> = me + masuk + kan → N + lebok + na = <i>nglebokna</i>. <i>bukunya</i> → <i>bukune</i>. <i>dibeli</i> → <i>dituku</i>.</li>
         <li><b>Aturan kalimat.</b> "sangat jauh" → <i>adoh banget</i> (urutan dibalik). "makan lagi" → <i>mangan maning</i>, tapi "lagi makan" → <i>lagi mangan</i>. "baru datang" → <i>tembe teka</i>, "baju baru" → <i>klambi anyar</i>.</li>
         <li><b>Mode santai / sopan</b> mengganti kata ganti: nyong/ko ↔ kula/rika.</li>
+        <li><b>Input bahasa Jawa</b> (ngoko, krama, logat wetanan) dikenali otomatis: <i>piye</i> → <i>kepriwe</i>, <i>ngelih</i> → <i>kencot</i>, <i>sego</i> → <i>sega</i> (bunyi o jadi a), <i>jupukke</i> → <i>jukutna</i> (-ke jadi -na), <i>omahe</i> → <i>umahe</i>. Kalimat campuran Indonesia–Jawa juga bisa.</li>
       </ol>
       <p>Kata yang belum ada di kamus dibiarkan apa adanya (diberi garis oranye), karena penutur Ngapak memang sering mencampur dengan bahasa Indonesia. Tambahkan sendiri lewat tab <b>Kamus</b>.</p>
       <h3>Rujukan</h3>
@@ -132,6 +155,8 @@
   <div id="toast" class="toast" role="status"></div>
 
   <script src="js/kamus.js"></script>
+  <script src="js/kamus-tambahan.js"></script>
+  <script src="js/kamus-jawa.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
 </body>

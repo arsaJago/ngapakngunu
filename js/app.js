@@ -1,20 +1,27 @@
 (function () {
   const E = window.NgapakEngine;
-  const D = window.NGAPAK_DATA;
+  const D = E.DATA;
   const STORE_KEY = "ngapakin.custom.v1";
+  const STORE_KEY_JW = "ngapakin.custom.jw.v1";
   const $ = (s) => document.querySelector(s);
 
   // ---------- Penyimpanan kata tambahan ----------
-  function loadCustom() {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; }
+  function loadCustom(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; }
   }
-  function saveCustom(obj) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(obj)); } catch (e) { /* storage tidak tersedia */ }
+  function saveAll() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(custom));
+      localStorage.setItem(STORE_KEY_JW, JSON.stringify(customJw));
+    } catch (e) { /* storage tidak tersedia */ }
+    E.setCustom(custom, customJw);
   }
-  let custom = loadCustom();
-  E.setCustom(custom);
+  let custom = loadCustom(STORE_KEY);
+  let customJw = loadCustom(STORE_KEY_JW);
+  E.setCustom(custom, customJw);
 
   let mode = "santai";
+  let source = "auto";
 
   // ---------- Toast ----------
   let toastTimer;
@@ -29,7 +36,7 @@
   // ---------- Terjemah ----------
   const input = $("#input");
   const output = $("#output");
-  const KIND_LABEL = { frasa: "frasa", kamus: "kamus", imbuhan: "imbuhan", aturan: "aturan", unknown: "belum ada di kamus", nama: "nama" };
+  const KIND_LABEL = { frasa: "frasa", kamus: "kamus", imbuhan: "imbuhan", aturan: "aturan", jawa: "dari Jawa", ngapak: "sudah Ngapak", unknown: "belum ada di kamus", nama: "nama" };
 
   function esc(s) {
     return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -41,9 +48,14 @@
     if (!text.trim()) {
       output.innerHTML = '<span class="placeholder">Hasil terjemahan muncul di sini.</span>';
       $("#unknownBox").hidden = true;
+      $("#detectBadge").hidden = true;
       return;
     }
-    const parts = E.translate(text, { mode });
+    const parts = E.translate(text, { mode, source });
+    const badge = $("#detectBadge");
+    badge.hidden = false;
+    badge.className = "badge " + parts.lang;
+    badge.textContent = (source === "auto" ? "Terdeteksi: " : "") + (parts.lang === "jw" ? "Jawa" : "Indonesia");
     const unknown = new Set();
     output.innerHTML = parts.map((p) => {
       if (p.kind === "lain") return esc(p.text);
@@ -85,6 +97,14 @@
     })
   );
 
+  document.querySelectorAll(".src-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".src-btn").forEach((x) => x.classList.toggle("active", x === b));
+      source = b.dataset.src;
+      render();
+    })
+  );
+
   const hlToggle = $("#showHighlight");
   function applyHl() {
     output.classList.toggle("hl", hlToggle.checked);
@@ -101,6 +121,7 @@
     const w = e.target.dataset && e.target.dataset.word;
     if (!w) return;
     switchTab("kamus");
+    $("#addLang").value = E.translate(input.value).lang;
     $("#addIndo").value = w;
     $("#addNgapak").value = "";
     $("#addNgapak").focus();
@@ -124,34 +145,45 @@
   }
   function allEntries() {
     const rows = [];
-    for (const [k, v] of Object.entries(D.KAMUS)) if (!(k in custom)) rows.push({ id: k, ng: valText(v), type: "kata", mine: false });
-    for (const [k, v] of Object.entries(D.FRASA)) if (!(k in custom)) rows.push({ id: k, ng: valText(v), type: "frasa", mine: false });
-    for (const [k, v] of Object.entries(custom)) rows.push({ id: k, ng: valText(v), type: k.includes(" ") ? "frasa" : "kata", mine: true });
+    const push = (dict, type, lang, skip) => {
+      for (const [k, v] of Object.entries(dict)) if (!(k in skip)) rows.push({ id: k, ng: valText(v), type, lang, mine: false });
+    };
+    push(D.KAMUS, "kata", "id", custom);
+    push(D.FRASA, "frasa", "id", custom);
+    push(D.JAWA, "jawa", "jw", customJw);
+    push(D.JAWA_FRASA, "frasa jawa", "jw", customJw);
+    for (const [k, v] of Object.entries(custom)) rows.push({ id: k, ng: valText(v), type: "tambahanmu", lang: "id", mine: true });
+    for (const [k, v] of Object.entries(customJw)) rows.push({ id: k, ng: valText(v), type: "tambahanmu (jawa)", lang: "jw", mine: true });
     return rows.sort((a, b) => (b.mine - a.mine) || a.id.localeCompare(b.id));
   }
 
   function renderKamus() {
     const q = $("#search").value.trim().toLowerCase();
-    const rows = allEntries().filter((r) => !q || r.id.includes(q) || r.ng.toLowerCase().includes(q));
+    const f = $("#filterLang").value;
+    const rows = allEntries().filter((r) =>
+      (f === "all" || (f === "mine" ? r.mine : r.lang === f)) &&
+      (!q || r.id.includes(q) || r.ng.toLowerCase().includes(q)));
     $("#kamusCount").textContent = rows.length + " entri";
-    $("#kamusBody").innerHTML = rows.slice(0, 600).map((r) => `
+    $("#kamusBody").innerHTML = rows.slice(0, 800).map((r) => `
       <tr>
         <td>${esc(r.id)}</td>
         <td>${esc(r.ng)}</td>
-        <td><span class="tag ${r.mine ? "mine" : ""}">${r.mine ? "tambahanmu" : r.type}</span></td>
-        <td>${r.mine ? `<button class="del" data-del="${esc(r.id)}">hapus</button>` : `<button class="del" data-edit="${esc(r.id)}">ubah</button>`}</td>
-      </tr>`).join("");
+        <td><span class="tag ${r.mine ? "mine" : r.lang === "jw" ? "jw" : ""}">${esc(r.type)}</span></td>
+        <td>${r.mine ? `<button class="del" data-del="${esc(r.id)}" data-lang="${r.lang}">hapus</button>` : `<button class="del" data-edit="${esc(r.id)}" data-lang="${r.lang}">ubah</button>`}</td>
+      </tr>`).join("") + (rows.length > 800 ? `<tr><td colspan="4" class="muted">… ${rows.length - 800} entri lagi, persempit pencarian.</td></tr>` : "");
   }
   $("#search").addEventListener("input", renderKamus);
+  $("#filterLang").addEventListener("change", renderKamus);
 
   $("#kamusBody").addEventListener("click", (e) => {
-    const del = e.target.dataset.del, edit = e.target.dataset.edit;
+    const del = e.target.dataset.del, edit = e.target.dataset.edit, lang = e.target.dataset.lang;
     if (del) {
-      delete custom[del];
-      saveCustom(custom); E.setCustom(custom);
+      delete (lang === "jw" ? customJw : custom)[del];
+      saveAll();
       renderKamus(); render();
       toast("Dihapus dari kata tambahan");
     } else if (edit) {
+      $("#addLang").value = lang || "id";
       $("#addIndo").value = edit;
       $("#addNgapak").value = "";
       $("#addNgapak").focus();
@@ -164,15 +196,15 @@
     const id = $("#addIndo").value.trim().toLowerCase().replace(/\s+/g, " ");
     const ng = $("#addNgapak").value.trim().replace(/\s+/g, " ");
     if (!id || !ng) return;
-    custom[id] = ng;
-    saveCustom(custom); E.setCustom(custom);
+    ($("#addLang").value === "jw" ? customJw : custom)[id] = ng;
+    saveAll();
     $("#addIndo").value = ""; $("#addNgapak").value = "";
     renderKamus(); render();
     toast(`Tersimpan: ${id} → ${ng}`);
   });
 
   $("#exportBtn").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(custom, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ indonesia: custom, jawa: customJw }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "kamus-tambahan-ngapak.json";
@@ -188,8 +220,10 @@
       try {
         const obj = JSON.parse(reader.result);
         let n = 0;
-        for (const [k, v] of Object.entries(obj)) if (typeof v === "string") { custom[k.toLowerCase()] = v; n++; }
-        saveCustom(custom); E.setCustom(custom);
+        const take = (src, dst) => { for (const [k, v] of Object.entries(src || {})) if (typeof v === "string") { dst[k.toLowerCase()] = v; n++; } };
+        if (obj.indonesia || obj.jawa) { take(obj.indonesia, custom); take(obj.jawa, customJw); }
+        else take(obj, custom);
+        saveAll();
         renderKamus(); render();
         toast(n + " kata diimpor");
       } catch (err) { toast("File JSON tidak valid"); }

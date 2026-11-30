@@ -38,6 +38,28 @@ for (const [src, want] of cases) {
 }
 console.log(`\n${pass}/${cases.length} cocok`);
 
+const jawa = [
+  ["Aku ngelih banget, arep mangan sego disik.", "Nyong kencot banget, arep mangan sega disit."],
+  ["Kowe arep menyang endi?", "Ko arep maring ngendi?"],
+  ["Omahe adoh seko kene.", "Umahe adoh sekang kene."],
+  ["Tulung jupukke bukuku neng meja.", "Tulung jukutna bukuku nang meja."],
+  ["Aku ora iso teko mengko bengi.", "Nyong ora teyeng teka mengko bengi."],
+  ["Sampeyan sampun dhahar?", "Ko wis mangan?"],
+  ["Kula badhe tindak dhateng peken.", "Nyong arep lunga maring pasar."],
+  ["Ojo lali nggowo payung, mengko udan.", "Aja lali nggawa payung, mengko udan."],
+];
+console.log("\nInput Jawa:");
+let pj = 0;
+for (const [src, want] of jawa) {
+  const r = E.translate(src);
+  const got = r.map((p) => p.text).join("");
+  const ok = got === want && r.lang === "jw";
+  if (ok) pj++;
+  console.log((ok ? "  ✓ " : "  ✗ ") + src + "\n      → " + got + " [" + r.lang + "]" + (ok ? "" : "\n      ≠ " + want));
+}
+console.log(`\n${pj}/${jawa.length} cocok (Jawa)`);
+if (pass < cases.length || pj < jawa.length) process.exitCode = 1;
+
 console.log("\nMode sopan:");
 ["Kamu mau ke mana?", "Terima kasih, aku sudah makan.", "Rumahmu di mana?"].forEach((s) =>
   console.log("  " + s + " → " + E.translateText(s, { mode: "sopan" }))

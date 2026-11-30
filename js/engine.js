@@ -12,7 +12,57 @@
  */
 (function (root) {
   const isNode = typeof module !== "undefined" && module.exports;
-  const DATA = isNode ? require("./kamus.js") : root.NGAPAK_DATA;
+  const CORE = isNode ? require("./kamus.js") : root.NGAPAK_DATA;
+  const TAMBAHAN_TXT = isNode ? require("./kamus-tambahan.js") : root.NGAPAK_TAMBAHAN || "";
+  const JAWA_TXT = isNode ? require("./kamus-jawa.js") : root.NGAPAK_JAWA || "";
+
+  // ---------- Parser format ringkas ("a/b = x", "x ~ y", "k | act | tr") ----------
+  function parseVal(v) {
+    v = v.trim();
+    if (v.includes("~")) { const [a, b] = v.split("~").map((x) => x.trim()); return { santai: a, sopan: b || a }; }
+    if (v.includes("|")) {
+      const [k, act, tr] = v.split("|").map((x) => x.trim());
+      const o = { k }; if (act) o.act = act; if (tr) o.tr = tr; return o;
+    }
+    return v;
+  }
+  function parseBlock(txt) {
+    const kata = {}, frasa = {};
+    let section = "kata";
+    for (let line of (txt || "").split("\n")) {
+      line = line.trim();
+      if (!line || line.startsWith("#")) continue;
+      if (line === "@frasa") { section = "frasa"; continue; }
+      const eq = line.indexOf("=");
+      if (eq < 0) continue;
+      const val = parseVal(line.slice(eq + 1));
+      for (let key of line.slice(0, eq).split("/")) {
+        key = key.trim().toLowerCase();
+        if (!key) continue;
+        const target = section === "frasa" || key.includes(" ") ? frasa : kata;
+        if (!(key in target)) target[key] = val; // yang pertama menang
+      }
+    }
+    return { kata, frasa };
+  }
+
+  const TAMBAHAN = parseBlock(TAMBAHAN_TXT);
+  const JW = parseBlock(JAWA_TXT);
+  const DATA = {
+    KAMUS: Object.assign({}, TAMBAHAN.kata, CORE.KAMUS),
+    FRASA: Object.assign({}, TAMBAHAN.frasa, CORE.FRASA),
+    JAWA: JW.kata,
+    JAWA_FRASA: JW.frasa,
+  };
+
+  // Semua kata Ngapak yang dikenal (untuk mengenali input yang sudah Ngapak / Jawa)
+  const NGAPAK_SET = new Set();
+  const addVals = (v) => {
+    if (v == null) return;
+    const vals = typeof v === "string" ? [v] : [v.k, v.act, v.tr, v.santai, v.sopan];
+    vals.forEach((x) => x && x.split(/\s+/).forEach((w) => NGAPAK_SET.add(w.toLowerCase())));
+  };
+  [DATA.KAMUS, DATA.FRASA, DATA.JAWA, DATA.JAWA_FRASA].forEach((d) => Object.values(d).forEach(addVals));
 
   const VOKAL = "aiueo";
   const isV = (c) => VOKAL.includes(c);
@@ -90,9 +140,10 @@
 
   // ---------- Kamus ----------
 
-  let custom = {};
-  function setCustom(obj) { custom = obj || {}; }
+  let custom = {}, customJw = {};
+  function setCustom(obj, jwObj) { custom = obj || {}; if (jwObj) customJw = jwObj; }
 
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   function resolveVal(v, mode) {
     if (v == null) return null;
     if (typeof v === "string") return { k: v };
@@ -100,14 +151,19 @@
     return v;
   }
   function lookup(w, mode) {
-    if (Object.prototype.hasOwnProperty.call(custom, w)) return resolveVal(custom[w], mode);
-    if (Object.prototype.hasOwnProperty.call(DATA.KAMUS, w)) return resolveVal(DATA.KAMUS[w], mode);
+    if (has(custom, w)) return resolveVal(custom[w], mode);
+    if (has(DATA.KAMUS, w)) return resolveVal(DATA.KAMUS[w], mode);
     return null;
   }
-  function lookupFrasa(p, mode) {
-    if (Object.prototype.hasOwnProperty.call(custom, p) && p.includes(" ")) return resolveVal(custom[p], mode);
-    if (Object.prototype.hasOwnProperty.call(DATA.FRASA, p)) return resolveVal(DATA.FRASA[p], mode);
+  function lookupJw(w, mode) {
+    if (has(customJw, w)) return resolveVal(customJw[w], mode);
+    if (has(DATA.JAWA, w)) return resolveVal(DATA.JAWA[w], mode);
     return null;
+  }
+  function lookupFrasa(p, mode, lang) {
+    const id = () => (has(custom, p) && p.includes(" ") ? resolveVal(custom[p], mode) : has(DATA.FRASA, p) ? resolveVal(DATA.FRASA[p], mode) : null);
+    const jw = () => (has(customJw, p) && p.includes(" ") ? resolveVal(customJw[p], mode) : has(DATA.JAWA_FRASA, p) ? resolveVal(DATA.JAWA_FRASA[p], mode) : null);
+    return lang === "jw" ? jw() || id() : id() || jw();
   }
 
   // ---------- Bongkar imbuhan Indonesia ----------
@@ -203,16 +259,16 @@
     return out;
   }
 
-  // ---------- Terjemah satu kata ----------
+  // ---------- Terjemah satu kata (Indonesia) ----------
 
-  function translateWord(lw, mode) {
+  function translateWordId(lw, mode) {
     const direct = lookup(lw, mode);
     if (direct) return { text: direct.k, kind: "kamus" };
 
     // reduplikasi: anak-anak -> bocah-bocah
     if (lw.includes("-")) {
       const parts = lw.split("-");
-      const res = parts.map((p) => translateWord(p, mode));
+      const res = parts.map((p) => translateWordId(p, mode));
       if (res.every((r) => r.kind !== "unknown"))
         return { text: res.map((r) => r.text).join("-"), kind: "imbuhan" };
     }
@@ -223,6 +279,102 @@
       return { text: buildMorph(a, mode), kind: "imbuhan", note };
     }
     return { text: lw, kind: "unknown" };
+  }
+
+  // ---------- Terjemah satu kata (Jawa / Ngapak) ----------
+
+  // Logat wetanan menulis "o" untuk bunyi /ɔ/ di suku terbuka: sego -> sega, dowo -> dawa, lungo -> lunga
+  function oToA(w) {
+    if (!/[^aiueo]o$/.test(w)) return null;
+    let c = w.slice(0, -1) + "a";
+    const m = c.match(/^(.*[^aiueo])o([^aiueo]+a)$/); // dowo -> dawa (o kedua dari belakang)
+    const c2 = m ? m[1] + "a" + m[2] : null;
+    if (c2 && NGAPAK_SET.has(c2)) return c2;
+    if (NGAPAK_SET.has(c)) return c;
+    return null;
+  }
+
+  // Cari padanan Ngapak untuk akar kata Jawa
+  function jwRoot(r, mode) {
+    const e = lookupJw(r, mode);
+    if (e) return { k: e.k, tr: e.tr || e.k };
+    if (NGAPAK_SET.has(r)) return { k: r, tr: r };
+    const o = oToA(r);
+    if (o) return { k: o, tr: o };
+    const id = lookup(r, mode);
+    if (id) return { k: id.k, tr: id.tr || id.k };
+    return null;
+  }
+
+  function translateWordJw(lw, mode, allowIndo = true) {
+    const e = lookupJw(lw, mode);
+    if (e) return { text: e.k, kind: e.k === lw ? "ngapak" : "jawa" };
+    if (NGAPAK_SET.has(lw)) return { text: lw, kind: "ngapak" };
+
+    if (lw.includes("-")) {
+      const res = lw.split("-").map((p) => translateWordJw(p, mode, allowIndo));
+      if (res.every((r) => r.kind !== "unknown")) return { text: res.map((r) => r.text).join("-"), kind: "jawa" };
+    }
+
+    // -ke / -ake / -kake  ->  -na   (jupukke -> jukutna, dibalekake -> dibalekna)
+    let m = lw.match(/^(di)?(.{3,}?)(kake|ake|ke)$/);
+    if (m) {
+      const r = jwRoot(m[2], mode);
+      if (r && !r.tr.includes(" ")) {
+        const t = r.tr;
+        const out = (m[1] || "") + (/[aiueo]$/.test(t) ? t + "kna" : t + "na");
+        return { text: out, kind: "jawa", note: "-" + m[3] + " → -na" };
+      }
+    }
+    // -e / -ne / -ipun / -nipun (milik) ; -ku ; -mu
+    m = lw.match(/^(.{2,}?)(nipun|ipun|ne|e|ku|mu)$/);
+    if (m) {
+      const r = jwRoot(m[1], mode);
+      if (r) {
+        let out;
+        if (m[2] === "ku") out = r.k + "ku";
+        else if (m[2] === "mu") out = mode === "sopan" ? addE(r.k) + " rika" : r.k + "mu";
+        else out = addE(r.k);
+        return { text: out, kind: "jawa", note: "-" + m[2] };
+      }
+    }
+    // di- (dijupuk -> dijukut)
+    m = lw.match(/^di(.{3,})$/);
+    if (m) {
+      const r = jwRoot(m[1], mode);
+      if (r && !r.tr.includes(" ")) return { text: "di" + r.tr, kind: "jawa", note: "di-" };
+    }
+    const o = oToA(lw);
+    if (o) return { text: o, kind: "jawa", note: "o → a (logat ngapak)" };
+
+    if (allowIndo) {
+      const id = translateWordId(lw, mode);
+      if (id.kind !== "unknown") return id;
+    }
+    return { text: lw, kind: "unknown" };
+  }
+
+  function translateWord(lw, mode, lang) {
+    if (lang === "jw") return translateWordJw(lw, mode, true);
+    const id = translateWordId(lw, mode);
+    if (id.kind !== "unknown") return id;
+    const jw = translateWordJw(lw, mode, false);
+    return jw.kind !== "unknown" ? jw : id;
+  }
+
+  // ---------- Deteksi bahasa input ----------
+
+  function detectLang(text) {
+    const words = (text.toLowerCase().match(/[a-zà-ÿ]+(?:-[a-zà-ÿ]+)*/g) || []);
+    let id = 0, jw = 0;
+    for (const w of words) {
+      const idKnown = has(DATA.KAMUS, w) || has(custom, w) || !!analyze(w, "santai");
+      const jwKnown = has(DATA.JAWA, w) || has(customJw, w) || NGAPAK_SET.has(w) ||
+        translateWordJw(w, "santai", false).kind !== "unknown";
+      if (jwKnown && !idKnown) jw++;
+      else if (idKnown && !jwKnown) id++;
+    }
+    return { lang: jw > id ? "jw" : "id", id, jw };
   }
 
   // ---------- Tokenisasi ----------
@@ -260,6 +412,8 @@
 
   function translate(text, opts = {}) {
     const mode = opts.mode === "sopan" ? "sopan" : "santai";
+    const detected = detectLang(text);
+    const lang = opts.source === "id" || opts.source === "jw" ? opts.source : detected.lang;
     const toks = tokenize(text);
     const out = []; // { text, src, kind, note }
 
@@ -305,7 +459,7 @@
         for (let k = 1; k < span.length; k++) if (!adjacent(span[k - 1], span[k])) { ok = false; break; }
         if (!ok) continue;
         const phrase = span.map((x) => toks[x].t.toLowerCase()).join(" ");
-        const f = lookupFrasa(phrase, mode);
+        const f = lookupFrasa(phrase, mode, lang);
         if (f) {
           result[ti] = { text: matchCase(toks[ti].t, f.k), src: span.map((x) => toks[x].t).join(" "), kind: "frasa" };
           span.slice(1).forEach((x) => consumed.add(x));
@@ -322,7 +476,8 @@
       const prevTi = wordIdx[wi - 1];
       const hasNext = nextTi != null && adjacent(ti, nextTi);
 
-      // 2. Aturan konteks
+      // 2. Aturan konteks (khusus input Indonesia)
+      if (lang === "id") {
       // "sangat/amat/sungguh X" -> "X banget"
       if ((lw === "sangat" || lw === "amat" || lw === "sungguh") && hasNext) {
         consumed.add(ti);
@@ -362,9 +517,10 @@
         result[ti] = { text: matchCase(toks[ti].t, t), src: toks[ti].t, kind: "aturan", note: t === "tembe" ? "baru + kata kerja → tembe" : "baru (anyar) → anyar" };
         continue;
       }
+      } // akhir aturan Indonesia
 
       // 3. Kata biasa
-      const r = translateWord(lw, mode);
+      const r = translateWord(lw, mode, lang);
       let text = r.text;
       let kind = r.kind;
       // nama diri (kapital di tengah kalimat) yang tidak dikenal: biarkan
@@ -381,6 +537,8 @@
       else out.push({ text: toks[i].t, src: toks[i].t, kind: toks[i].type === "word" ? "unknown" : "lain" });
       if (suffixAfter[i]) out.push({ text: suffixAfter[i].text, src: "sangat", kind: "aturan", note: suffixAfter[i].rule });
     }
+    out.lang = lang;
+    out.detected = detected;
     return out;
   }
 
@@ -388,7 +546,7 @@
     return translate(text, opts).map((p) => p.text).join("");
   }
 
-  const api = { translate, translateText, setCustom, nasal, addNa, addI, addE, analyze, tokenize };
+  const api = { translate, translateText, setCustom, detectLang, nasal, addNa, addI, addE, analyze, tokenize, DATA, NGAPAK_SET };
   if (isNode) module.exports = api;
   else root.NgapakEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);
