@@ -233,6 +233,6 @@
   });
 
   // awal
-  input.value = "Aku lapar sekali, mau makan dulu. Kamu mau ke mana?";
+  input.value = "";
   render();
 })();
