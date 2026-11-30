@@ -47,6 +47,10 @@ const jawa = [
   ["Sampeyan sampun dhahar?", "Ko wis mangan?"],
   ["Kula badhe tindak dhateng peken.", "Nyong arep lunga maring pasar."],
   ["Ojo lali nggowo payung, mengko udan.", "Aja lali nggawa payung, mengko udan."],
+  // Ngapak utara (Tegal, Brebes) -> Banyumasan
+  ["Koen pan maring endi?", "Ko arep maring ngendi?"],
+  ["Jasak lagi madang, jok neng pawon.", "Bapak lagi mangan, biyung nang pawon."],
+  ["Pan mbelih, isun belih ngerti.", "Embuh lah, nyong ora ngerti."],
 ];
 console.log("\nInput Jawa:");
 let pj = 0;

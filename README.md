@@ -1,6 +1,6 @@
 # Ngapakin — Translate Indonesia → Ngapak (Banyumasan)
 
-Website penerjemah kalimat **bahasa Indonesia dan bahasa Jawa** (ngoko, krama, logat wetanan) ke basa Ngapak. Bahasa sumber dideteksi otomatis. Tanpa AI dan tanpa server: semuanya jalan di browser memakai kamus + aturan.
+Website penerjemah kalimat **bahasa Indonesia dan bahasa Jawa** (ngoko, krama, logat wetanan) ke basa Ngapak. Bahasa sumber dideteksi otomatis. Kosakata Ngapak daerah lain (Tegal, Brebes, Pemalang) juga dikenali dan disamakan ke Banyumasan. Tanpa AI dan tanpa server: semuanya jalan di browser memakai kamus + aturan.
 
 ## Cara pakai
 Buka `index.html` langsung di browser (klik dua kali). Selesai.
@@ -43,3 +43,5 @@ test/test.js      kalimat uji → jalankan: node test/test.js
 - Kamus Bahasa Banyumasan (Ngapak) — curcol.co
 - Tips bicara bahasa Jawa Banyumasan — Terminal Mojok
 - Komparasi morfologi Bahasa Jawa Banyumasan dan Bahasa Indonesia — jurnal UKI
+- Kosakata dialek Tegal — detikJateng
+- Kosakata Tegal, Pemalang, Purwokerto, Banjarnegara, Ngapak utara vs selatan — Terminal Mojok

@@ -60,7 +60,8 @@
   const addVals = (v) => {
     if (v == null) return;
     const vals = typeof v === "string" ? [v] : [v.k, v.act, v.tr, v.santai, v.sopan];
-    vals.forEach((x) => x && x.split(/\s+/).forEach((w) => NGAPAK_SET.add(w.toLowerCase())));
+    // hanya terjemahan satu kata, supaya kata Indonesia di dalam frasa ("rumah makan") tidak ikut terhitung Ngapak
+    vals.forEach((x) => x && !/\s/.test(x.trim()) && NGAPAK_SET.add(x.trim().toLowerCase()));
   };
   [DATA.KAMUS, DATA.FRASA, DATA.JAWA, DATA.JAWA_FRASA].forEach((d) => Object.values(d).forEach(addVals));
 
