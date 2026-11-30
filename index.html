@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ngapakin — Translate Indonesia ke Ngapak</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">ng</span>
+      <div>
+        <h1>Ngapakin</h1>
+        <p>Translate Indonesia → Ngapak Banyumasan. <em>Ora ngapak, ora kepenak.</em></p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="translate" role="tab">Terjemah</button>
+      <button class="tab" data-tab="kamus" role="tab">Kamus</button>
+      <button class="tab" data-tab="tentang" role="tab">Cara kerja</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ TERJEMAH ============ -->
+    <section id="tab-translate" class="panel active">
+      <div class="toolbar">
+        <div class="mode" role="radiogroup" aria-label="Gaya bahasa">
+          <button class="mode-btn active" data-mode="santai" title="nyong / ko">Santai <small>nyong · ko</small></button>
+          <button class="mode-btn" data-mode="sopan" title="kula / rika">Sopan <small>kula · rika</small></button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="showHighlight" checked /> Tandai asal kata</label>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-head">
+            <span class="lang">Bahasa Indonesia</span>
+            <button class="ghost" id="clearBtn">Hapus</button>
+          </div>
+          <textarea id="input" placeholder="Tulis kalimat bahasa Indonesia di sini…" spellcheck="false"></textarea>
+          <div class="card-foot"><span id="charCount">0 karakter</span></div>
+        </div>
+
+        <div class="card out">
+          <div class="card-head">
+            <span class="lang">Basa Ngapak</span>
+            <button class="ghost" id="copyBtn">Salin</button>
+          </div>
+          <div id="output" class="output" aria-live="polite"><span class="placeholder">Hasil terjemahan muncul di sini.</span></div>
+          <div class="card-foot legend" id="legend">
+            <span><i class="sw frasa"></i>frasa</span>
+            <span><i class="sw kamus"></i>kamus</span>
+            <span><i class="sw imbuhan"></i>imbuhan</span>
+            <span><i class="sw aturan"></i>aturan kalimat</span>
+            <span><i class="sw unknown"></i>belum ada di kamus</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="examples">
+        <span>Coba:</span>
+        <button class="chip">Aku lapar sekali, mau makan dulu.</button>
+        <button class="chip">Kamu mau ke mana sore ini?</button>
+        <button class="chip">Tolong masukkan bukunya ke dalam tas.</button>
+        <button class="chip">Kalau hujan, aku tidak jadi pergi.</button>
+        <button class="chip">Rumahnya sangat jauh dari sini.</button>
+        <button class="chip">Aku baru datang dari Purwokerto.</button>
+      </div>
+
+      <div id="unknownBox" class="unknown-box" hidden>
+        <h3>Kata yang belum dikenal</h3>
+        <p>Klik kata untuk menambahkan terjemahannya ke kamusmu sendiri.</p>
+        <div id="unknownList" class="unknown-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ KAMUS ============ -->
+    <section id="tab-kamus" class="panel">
+      <div class="kamus-head">
+        <input id="search" type="search" placeholder="Cari kata Indonesia atau Ngapak…" />
+        <span id="kamusCount" class="muted"></span>
+      </div>
+
+      <form id="addForm" class="add-form">
+        <h3>Tambah / ubah kata</h3>
+        <div class="row">
+          <input id="addIndo" placeholder="Indonesia (mis. lapar)" required />
+          <span class="arrow">→</span>
+          <input id="addNgapak" placeholder="Ngapak (mis. kencot)" required />
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+        <p class="muted small">Kata tambahanmu disimpan di browser ini dan langsung dipakai penerjemah. Frasa (lebih dari satu kata) juga bisa.</p>
+        <div class="row small-actions">
+          <button type="button" class="ghost" id="exportBtn">Ekspor kata tambahan (.json)</button>
+          <label class="ghost file-btn">Impor .json<input type="file" id="importFile" accept=".json,application/json" hidden /></label>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table class="kamus-table">
+          <thead><tr><th>Indonesia</th><th>Ngapak</th><th>Jenis</th><th></th></tr></thead>
+          <tbody id="kamusBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ CARA KERJA ============ -->
+    <section id="tab-tentang" class="panel prose">
+      <h2>Kok bisa per kalimat, bukan kata per kata?</h2>
+      <p>Susunan kalimat Banyumasan hampir sama dengan bahasa Indonesia, jadi penerjemah ini fokus ke tiga hal: <b>frasa</b>, <b>imbuhan</b>, dan <b>aturan konteks</b>.</p>
+      <ol>
+        <li><b>Frasa dicocokkan dulu.</b> "tidak apa-apa" → <i>ora papa</i>, "ke mana" → <i>maring ngendi</i>, "terima kasih" → <i>suwun</i> / <i>matur nuwun</i>.</li>
+        <li><b>Imbuhan dibongkar lalu dipasang ulang.</b> <i>memasukkan</i> = me + masuk + kan → N + lebok + na = <i>nglebokna</i>. <i>bukunya</i> → <i>bukune</i>. <i>dibeli</i> → <i>dituku</i>.</li>
+        <li><b>Aturan kalimat.</b> "sangat jauh" → <i>adoh banget</i> (urutan dibalik). "makan lagi" → <i>mangan maning</i>, tapi "lagi makan" → <i>lagi mangan</i>. "baru datang" → <i>tembe teka</i>, "baju baru" → <i>klambi anyar</i>.</li>
+        <li><b>Mode santai / sopan</b> mengganti kata ganti: nyong/ko ↔ kula/rika.</li>
+      </ol>
+      <p>Kata yang belum ada di kamus dibiarkan apa adanya (diberi garis oranye), karena penutur Ngapak memang sering mencampur dengan bahasa Indonesia. Tambahkan sendiri lewat tab <b>Kamus</b>.</p>
+      <h3>Rujukan</h3>
+      <ul>
+        <li>Kamus Bahasa Banyumasan (Ngapak) — curcol.co</li>
+        <li>Tips bicara bahasa Jawa Banyumasan — Terminal Mojok</li>
+        <li>Komparasi morfologi Bahasa Jawa Banyumasan dan Bahasa Indonesia — jurnal UKI (afiks N-, di-, -na, -e, -ne)</li>
+      </ul>
+      <p class="muted">Ejaan dan pilihan kata Ngapak beda-beda antar daerah (Banyumas, Purbalingga, Cilacap, Banjarnegara, Kebumen, Tegal). Hasil terjemahan masih bisa kurang pas, jadi koreksi lewat kamus sendiri.</p>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="js/kamus.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
